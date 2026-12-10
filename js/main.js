@@ -253,6 +253,7 @@ if (cv) flock = (() => {
     W = cv.width = Math.round(cv.clientWidth * dpr);
     H = cv.height = Math.round(cv.clientHeight * dpr);
     cx = W / 2; cy = H / 2; sc = Math.min(W, H) * 0.96;
+    if (RM) ps.forEach(p => { p.x = cx + p.tx * sc; p.y = cy + p.ty * sc; }); // static render: re-place dots for the new size
     if (!running) draw();
   }
   function build() {
