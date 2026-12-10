@@ -493,7 +493,7 @@ function procLayout() {
   proc.classList.toggle('pinned', wide);
   if (!wide) { proc.style.height = ''; track.style.transform = ''; return; }
   const tw = track.scrollWidth;
-  pMax = Math.max(0, tw - innerWidth);
+  pMax = Math.max(0, tw - track.parentElement.clientWidth);
   proc.style.height = `${innerHeight + pMax}px`;
   nodeX = steps.map(s => s.offsetLeft + 28);
   const ys = nodeX.map((_, i) => (i % 2 ? 66 : 34));
@@ -502,7 +502,7 @@ function procLayout() {
     const m = (nodeX[i - 1] + nodeX[i]) / 2;
     d += `C${m} ${ys[i - 1]} ${m} ${ys[i]} ${nodeX[i]} ${ys[i]}`;
   }
-  d += `L${tw} ${ys[ys.length - 1]}`;
+  d += `L${nodeX[nodeX.length - 1] + 80} ${ys[ys.length - 1]}`;
   line.setAttribute('viewBox', `0 0 ${tw} 96`);
   line.style.width = `${tw}px`;
   base.setAttribute('d', d); prog.setAttribute('d', d);
