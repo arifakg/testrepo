@@ -76,8 +76,8 @@ p{margin:0}
 /* progress + cursor */
 .progress{position:fixed;inset:0 0 auto;height:3px;z-index:70;background:var(--coral);transform-origin:0 50%;transform:scaleX(0)}
 .cur{display:none}
-@media (pointer:fine) and (prefers-reduced-motion:no-preference){
-  .js .cur{display:block;position:fixed;inset:0;pointer-events:none;z-index:250}
+@media (pointer:fine){
+  .js:not(.rm) .cur{display:block;position:fixed;inset:0;pointer-events:none;z-index:250}
 }
 .cur i{position:fixed;left:0;top:0;border-radius:50%;pointer-events:none;opacity:0;transition:opacity .3s}
 .cur.on i{opacity:1}
@@ -147,8 +147,8 @@ p{margin:0}
 .fig-cap{position:absolute;right:4%;bottom:2%;font-size:13px;font-weight:500;opacity:.6}
 /* lantern: a pool of light that trails the pointer; .lamp i is a second dot-grid kept on the hero lattice */
 .lamp{display:none}
-@media (pointer:fine) and (prefers-reduced-motion:no-preference){
-  .js .lamp{display:block;position:absolute;left:-338px;top:-338px;z-index:-1;width:676px;height:676px;pointer-events:none;opacity:0;transition:opacity .7s var(--ease);will-change:transform;mask-image:radial-gradient(closest-side,#000 8%,transparent);-webkit-mask-image:radial-gradient(closest-side,#000 8%,transparent)}
+@media (pointer:fine){
+  .js:not(.rm) .lamp{display:block;position:absolute;left:-338px;top:-338px;z-index:-1;width:676px;height:676px;pointer-events:none;opacity:0;transition:opacity .7s var(--ease);will-change:transform;mask-image:radial-gradient(closest-side,#000 8%,transparent);-webkit-mask-image:radial-gradient(closest-side,#000 8%,transparent)}
   .js .lamp.on{opacity:1}
   .lamp::before{content:"";position:absolute;inset:0;background:radial-gradient(closest-side,light-dark(rgba(255,255,255,.7),rgba(255,197,49,.2)),transparent)}
   .lamp i{position:absolute;inset:-26px;background-image:radial-gradient(light-dark(rgba(14,26,22,.44),rgba(255,197,49,.66)) 1.7px,transparent 2.5px);background-size:26px 26px;will-change:transform}
@@ -481,9 +481,8 @@ p{margin:0}
 .ftr .brand{color:#eef3ec}
 @media(max-width:900px){.ftr-top{grid-template-columns:repeat(2,minmax(0,1fr))}.ftr-brand{grid-column:1/-1}}
 
-@media (prefers-reduced-motion:reduce){
-  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;transition-delay:0s!important}
-  html{scroll-behavior:auto}
-  .fig-cap{display:none}
-  .js .loader{display:none}
-}
+/* .rm is set by js/main.js only when RESPECT_REDUCED_MOTION is true and the visitor's system asks for reduced motion */
+.rm *,.rm *::before,.rm *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;transition-delay:0s!important}
+html.rm{scroll-behavior:auto}
+.rm .fig-cap{display:none}
+.rm.js .loader{display:none}

@@ -3,7 +3,11 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const root = document.documentElement;
-const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+/* Set to true to switch every animation off for visitors whose system asks for reduced motion
+   (Windows: Settings > Accessibility > Visual effects > Animation effects; macOS: Reduce motion). */
+const RESPECT_REDUCED_MOTION = false;
+const RM = RESPECT_REDUCED_MOTION && matchMedia('(prefers-reduced-motion: reduce)').matches;
+root.classList.toggle('rm', RM);
 const FINE = matchMedia('(pointer: fine)').matches;
 
 /* ---------- content data ---------- */

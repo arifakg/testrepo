@@ -30,7 +30,7 @@ python3 -m http.server 8000
 - **Live product mockups**: a delivery route, a dashboard chart, an AI chat, a storefront and a booking calendar animate while visible.
 - **Pinned horizontal process**: the section locks in place while a finch flies along a path and lights up each stage (falls back to a vertical list on small screens).
 - **Two-way tech marquee**, magnetic buttons, custom cursor ring, scroll progress bar, header that hides on scroll down, and a circular-wipe mobile menu.
-- All motion switches off for visitors who set "reduce motion" in their system settings. Light and dark modes follow the visitor's system.
+- Animations play for every visitor. To switch them off for visitors whose system asks for reduced motion, set `RESPECT_REDUCED_MOTION = true` at the top of `js/main.js`. Light and dark modes follow the visitor's system.
 
 ## Things to update before going live
 
