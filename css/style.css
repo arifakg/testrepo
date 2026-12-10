@@ -145,6 +145,16 @@ p{margin:0}
 .hero-fig{aspect-ratio:1;width:100%;max-height:620px;touch-action:pan-y}
 .hero-fig::before{content:"";position:absolute;inset:8%;border-radius:50%;background:radial-gradient(closest-side,light-dark(rgba(255,255,255,.55),rgba(255,197,49,.10)),transparent);filter:blur(10px)}
 .fig-cap{position:absolute;right:4%;bottom:2%;font-size:13px;font-weight:500;opacity:.6}
+/* lantern: a pool of light that trails the pointer; .lamp i is a second dot-grid kept on the hero lattice */
+.lamp{display:none}
+@media (pointer:fine) and (prefers-reduced-motion:no-preference){
+  .js .lamp{display:block;position:absolute;left:-338px;top:-338px;z-index:-1;width:676px;height:676px;pointer-events:none;opacity:0;transition:opacity .7s var(--ease);will-change:transform;mask-image:radial-gradient(closest-side,#000 8%,transparent);-webkit-mask-image:radial-gradient(closest-side,#000 8%,transparent)}
+  .js .lamp.on{opacity:1}
+  .lamp::before{content:"";position:absolute;inset:0;background:radial-gradient(closest-side,light-dark(rgba(255,255,255,.7),rgba(255,197,49,.2)),transparent)}
+  .lamp i{position:absolute;inset:-26px;background-image:radial-gradient(light-dark(rgba(14,26,22,.44),rgba(255,197,49,.66)) 1.7px,transparent 2.5px);background-size:26px 26px;will-change:transform}
+  .cur.lit:not(.hov) .cur-ring::before{transform:scale(1.25);border-color:light-dark(var(--ink),var(--sun));background:light-dark(rgba(255,255,255,.2),rgba(255,197,49,.14));opacity:.85}
+}
+@media (pointer:coarse){.fig-cap{display:none}}
 .cue{position:absolute;left:50%;bottom:22px;width:26px;height:42px;margin-left:-13px;border:2px solid currentColor;border-radius:14px;opacity:.55}
 .cue span{position:absolute;left:50%;top:8px;width:4px;height:8px;margin-left:-2px;border-radius:2px;background:currentColor;animation:cue 1.8s var(--ease) infinite}
 @keyframes cue{0%{transform:translateY(0);opacity:1}70%{transform:translateY(12px);opacity:0}100%{opacity:0}}
@@ -474,5 +484,6 @@ p{margin:0}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;transition-delay:0s!important}
   html{scroll-behavior:auto}
+  .fig-cap{display:none}
   .js .loader{display:none}
 }

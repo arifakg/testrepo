@@ -219,11 +219,15 @@ let flock = null;
 const cv = $('#flock');
 if (cv) flock = (() => {
   const ctx = cv.getContext('2d');
-  const S = 300, STEP = 6;
+  const S = 300, STEP = 6, SWELL = 0.22, GRID = 26; // GRID must match the 26px dot lattice in css (.hero::before, .lamp i)
   let W = 0, H = 0, dpr = 1, cx = 0, cy = 0, sc = 1;
   let shapes = [], ps = [], cols = ['#0e1a16', '#ffffff', '#ff5b3a'];
   let running = false, visible = true, started = false, shape = 0;
   const mouse = {x: -9999, y: -9999, on: false};
+  /* lantern: with a fine pointer the cursor carries a light through the hero */
+  const hero = $('.hero'), lampEl = $('.lamp'), lampGrid = $('.lamp i'), curEl = $('.cur'), LAMP = FINE && !RM && !!(lampEl && lampGrid && curEl);
+  const lamp = {x: 0, y: 0, tx: 0, ty: 0, px: 0, py: 0, a: 0, on: false, lit: false, X: -1, Y: -1};
+  let hr = {left: 0, top: 0, width: 1, height: 1}, fx = 0, fy = 0, pcx = 0, pcy = 0, inside = false, stale = true, last = 0;
 
   function sample(fn) {
     const o = document.createElement('canvas');
@@ -237,7 +241,6 @@ if (cv) flock = (() => {
     return pts;
   }
   function readColors() {
-    const hero = $('.hero');
     cols = ['--p1', '--p2', '--p3'].map(v => {
       const s = document.createElement('i');
       s.style.color = `var(${v})`; s.style.display = 'none';
@@ -260,7 +263,7 @@ if (cv) flock = (() => {
       vx: 6 + Math.random() * 10, vy: -4 - Math.random() * 6,
       k: 0.008 + Math.random() * 0.016, ph: Math.random() * 6.28,
       c: i % 10 < 7 ? 0 : i % 10 < 9 ? 1 : 2, s: Math.random() < 0.12 ? 1.25 : 1,
-      tx: 0, ty: 0
+      tx: 0, ty: 0, l: 0, th: 0.72 + Math.random() * 0.9
     }));
     ps.sort((a, b) => a.c - b.c);
     setShape(0, false);
@@ -286,25 +289,67 @@ if (cv) flock = (() => {
       ctx.fillStyle = cols[c];
       ctx.beginPath();
       for (const p of ps) {
-        if (p.c !== c) continue;
-        const r = r0 * p.s;
+        if ((p.c !== 2 && p.l > p.th ? 2 : p.c) !== c) continue; // dots deep in the light warm to coral
+        const r = r0 * p.s * (1 + p.l * SWELL);
         ctx.moveTo(p.x + r, p.y);
         ctx.arc(p.x, p.y, r, 0, 6.2832);
       }
       ctx.fill();
     }
   }
+  function measure() { // rects are cached; scroll and resize only mark them stale
+    stale = false;
+    hr = hero.getBoundingClientRect();
+    const r = cv.getBoundingClientRect();
+    fx = r.left - hr.left; fy = r.top - hr.top;
+    aim();
+  }
+  function aim() {
+    lamp.tx = pcx - hr.left; lamp.ty = pcy - hr.top;
+    lamp.on = inside;
+  }
+  function glow(dt) { // eased once per flock frame (time-based, so 60Hz and 120Hz feel the same)
+    if (stale) measure();
+    const on = lamp.on, ease = tau => 1 - Math.exp(-dt / tau);
+    if (on) {
+      if (lamp.a < 0.02) { lamp.x = lamp.tx; lamp.y = lamp.ty; }
+      const k = ease(140);
+      lamp.x += (lamp.tx - lamp.x) * k; lamp.y += (lamp.ty - lamp.y) * k;
+    }
+    lamp.a += ((on ? 1 : 0) - lamp.a) * ease(230);
+    const kp = ease(320);
+    lamp.px += ((on ? lamp.tx / hr.width - 0.5 : 0) - lamp.px) * kp;
+    lamp.py += ((on ? lamp.ty / hr.height - 0.5 : 0) - lamp.py) * kp;
+    mouse.x = (lamp.x - fx) * dpr; mouse.y = (lamp.y - fy) * dpr; mouse.on = lamp.a > 0.01;
+    if (on !== lamp.lit) { lamp.lit = on; lampEl.classList.toggle('on', on); curEl.classList.toggle('lit', on); }
+    const X = Math.round(lamp.x), Y = Math.round(lamp.y);
+    if (X === lamp.X && Y === lamp.Y) return; // at rest: no style writes
+    lamp.X = X; lamp.Y = Y;
+    lampEl.style.transform = `translate(${X}px,${Y}px)`;
+    lampGrid.style.transform = `translate(${-(X % GRID)}px,${-(Y % GRID)}px)`; // counter-shift keeps the lit dots on the hero grid
+    lampGrid.style.opacity = Math.max(0.14, 1 - Math.hypot((X / hr.width - 0.72) / 0.7, (Y / hr.height - 0.5) / 0.8) / 0.75).toFixed(2);
+  }
   function tick(t) {
     if (!running) return;
-    const R = 110 * dpr, R2 = R * R;
+    const dt = Math.min(50, t - last || 16.7); last = t;
+    const kl = 1 - Math.exp(-dt / 110);
+    if (LAMP) glow(dt);
+    const R = (LAMP ? 180 : 110) * dpr, R2 = R * R;
+    const ox = cx + lamp.px * 20 * dpr, oy = cy + lamp.py * 14 * dpr; // the figure leans towards the light
     for (const p of ps) {
-      const tx = cx + p.tx * sc + Math.sin(t * 0.0012 + p.ph) * 1.4 * dpr;
-      const ty = cy + p.ty * sc + Math.cos(t * 0.001 + p.ph) * 1.4 * dpr;
+      const tx = ox + p.tx * sc + Math.sin(t * 0.0012 + p.ph) * 1.4 * dpr;
+      const ty = oy + p.ty * sc + Math.cos(t * 0.001 + p.ph) * 1.4 * dpr;
       p.vx += (tx - p.x) * p.k; p.vy += (ty - p.y) * p.k;
+      let g = 0;
       if (mouse.on) {
         const dx = p.x - mouse.x, dy = p.y - mouse.y, d2 = dx * dx + dy * dy;
-        if (d2 < R2) { const d = Math.sqrt(d2) || 1, f = (1 - d / R) * 3.2; p.vx += dx / d * f; p.vy += dy / d * f; }
+        if (d2 < R2) {
+          const d = Math.sqrt(d2) || 1, u = 1 - d / R, f = LAMP ? u * u * u * u * 0.55 * lamp.a : u * 3.2;
+          p.vx += dx / d * f; p.vy += dy / d * f;
+          if (LAMP) g = u * u * (3 - 2 * u) * lamp.a;
+        }
       }
+      if (LAMP) p.l += (g - p.l) * kl;
       p.vx *= 0.86; p.vy *= 0.86;
       p.x += p.vx; p.y += p.vy;
     }
@@ -312,21 +357,35 @@ if (cv) flock = (() => {
     requestAnimationFrame(tick);
   }
   function play() { if (!running && visible && started && !RM && !document.hidden) { running = true; requestAnimationFrame(tick); } }
-  function pause() { running = false; }
+  function pause() {
+    running = false;
+    last = 0;
+    if (lamp.lit) { lamp.lit = false; lampEl.classList.remove('on'); curEl.classList.remove('lit'); }
+    lamp.a = 0; lamp.on = inside = false; mouse.on = false;
+    for (const p of ps) p.l = 0;
+  }
 
   readColors();
-  const ro = new ResizeObserver(() => size());
+  const ro = new ResizeObserver(() => { size(); stale = true; });
   ro.observe(cv);
   size();
   const visIO = new IntersectionObserver(([e]) => { visible = e.isIntersecting; visible ? play() : pause(); });
   visIO.observe(cv);
   document.addEventListener('visibilitychange', () => document.hidden ? pause() : play());
   const fig = cv.parentElement;
-  fig.addEventListener('pointermove', e => {
-    const r = cv.getBoundingClientRect();
-    mouse.x = (e.clientX - r.left) * dpr; mouse.y = (e.clientY - r.top) * dpr; mouse.on = true;
-  });
-  fig.addEventListener('pointerleave', () => { mouse.on = false; });
+  if (LAMP) {
+    hero.addEventListener('pointermove', e => { pcx = e.clientX; pcy = e.clientY; inside = true; aim(); }, {passive: true});
+    hero.addEventListener('pointerleave', () => { inside = false; aim(); });
+    const markStale = () => { stale = true; };
+    addEventListener('scroll', markStale, {passive: true});
+    addEventListener('resize', markStale);
+  } else {
+    fig.addEventListener('pointermove', e => {
+      const r = cv.getBoundingClientRect();
+      mouse.x = (e.clientX - r.left) * dpr; mouse.y = (e.clientY - r.top) * dpr; mouse.on = true;
+    });
+    fig.addEventListener('pointerleave', () => { mouse.on = false; });
+  }
   const themeQ = matchMedia('(prefers-color-scheme: dark)');
   const recolor = () => { readColors(); if (!running) draw(); };
   themeQ.addEventListener('change', recolor);
