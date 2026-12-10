@@ -9,6 +9,17 @@ const RESPECT_REDUCED_MOTION = false;
 const RM = RESPECT_REDUCED_MOTION && matchMedia('(prefers-reduced-motion: reduce)').matches;
 root.classList.toggle('rm', RM);
 const FINE = matchMedia('(pointer: fine)').matches;
+/* U is the page scale: 1 up to 1440px wide, growing with the root font size on bigger screens (see html{font-size} in css).
+   Anything measured in pixels here is multiplied by it; css reads it as --u to scale the product mockups. */
+let U = 1;
+function setU() {
+  const u = parseFloat(getComputedStyle(root).fontSize) / 16 || 1;
+  if (u === U && root.style.getPropertyValue('--u')) return;
+  U = u;
+  root.style.setProperty('--u', U.toFixed(4));
+}
+setU();
+addEventListener('resize', setU);
 
 /* ---------- content data ---------- */
 const TICKER = [
@@ -35,7 +46,7 @@ const TECH = [
   {name:'Frontend', items:[['React','UI library'],['Next.js','React framework'],['Vue.js','UI framework'],['Angular','Enterprise SPA'],['TypeScript','Typed JavaScript'],['Tailwind CSS','Styling']]},
   {name:'Mobile', items:[['Swift','Native iOS'],['Kotlin','Native Android'],['Flutter','Cross-platform'],['React Native','Cross-platform'],['Expo','Fast delivery'],['Firebase','App backend']]},
   {name:'Backend', items:[['Node.js','APIs and real-time'],['Python','Django and FastAPI'],['Laravel','PHP framework'],['.NET','Enterprise apps'],['Go','High performance'],['Java','Spring Boot']]},
-  {name:'Cloud and DevOps', items:[['AWS','Cloud platform'],['Azure','Cloud platform'],['Google Cloud','Cloud platform'],['Docker','Containers'],['Kubernetes','Orchestration'],['Terraform','Infrastructure as code'],['GitHub Actions','CI/CD']]},
+  {name:'Cloud and DevOps', items:[['AWS','Cloud platform'],['Azure','Cloud platform'],['Google Cloud','Cloud platform'],['Kubernetes','Containers at scale'],['Terraform','Infrastructure as code'],['GitHub Actions','CI/CD']]},
   {name:'Data and AI', items:[['LLM APIs','Claude, OpenAI, Gemini'],['LangChain','Agent tooling'],['Vector search','pgvector, Pinecone'],['PyTorch','Deep learning'],['TensorFlow','Machine learning'],['Pandas','Data processing']]},
   {name:'Databases', items:[['PostgreSQL','Relational'],['MySQL','Relational'],['MongoDB','Document'],['Redis','Cache and queues'],['Elasticsearch','Search'],['Supabase','Postgres platform']]}
 ];
@@ -48,7 +59,8 @@ $('#yr').textContent = new Date().getFullYear();
 $$('.tk').forEach(tk => {
   const set = tk.dataset.set === '1' ? TICKER2 : TICKER;
   const ul = `<ul class="tk-track">${set.map(([n, m, c]) => `<li class="tk-item" style="--c:${c}"><b>${esc(m)}</b>${esc(n)}</li>`).join('')}</ul>`;
-  tk.innerHTML = ul + ul.replace('<ul class="tk-track">', '<ul class="tk-track" aria-hidden="true">');
+  // four copies: when the first has slid away, the other three still cover the widest screens
+  tk.innerHTML = ul + ul.replace('<ul class="tk-track">', '<ul class="tk-track" aria-hidden="true">').repeat(3);
 });
 
 $$('.bars').forEach(b => {
@@ -91,7 +103,7 @@ const revealIO = new IntersectionObserver(entries => {
     $$('[data-count]', e.target).forEach(countUp);
     revealIO.unobserve(e.target);
   });
-}, {rootMargin: '0px 0px -10% 0px', threshold: 0.08});
+}, {rootMargin: '0px 0px -10% 0px', threshold: 0.01});
 $$('[data-reveal],[data-split],.ftr-word').forEach(el => revealIO.observe(el));
 
 /* ---------- loader ---------- */
@@ -140,7 +152,7 @@ function setMenu(open) {
 burger.addEventListener('click', () => setMenu(!menuOpen));
 menu.addEventListener('click', e => { if (e.target.closest('a')) setMenu(false); });
 addEventListener('keydown', e => { if (e.key === 'Escape' && menuOpen) { setMenu(false); burger.focus(); } });
-matchMedia('(min-width: 981px)').addEventListener('change', e => { if (e.matches && menuOpen) setMenu(false); });
+matchMedia('(min-width: 67.5625em)').addEventListener('change', e => { if (e.matches && menuOpen) setMenu(false); });
 
 /* ---------- pointer niceties ---------- */
 if (FINE && !RM) {
@@ -339,8 +351,8 @@ if (cv) flock = (() => {
     const dt = Math.min(50, t - last || 16.7); last = t;
     const kl = 1 - Math.exp(-dt / 110);
     if (LAMP) glow(dt);
-    const R = (LAMP ? 180 : 110) * dpr, R2 = R * R;
-    const ox = cx + lamp.px * 20 * dpr, oy = cy + lamp.py * 14 * dpr; // the figure leans towards the light
+    const R = (LAMP ? 180 : 110) * dpr * U, R2 = R * R;
+    const ox = cx + lamp.px * 20 * dpr * U, oy = cy + lamp.py * 14 * dpr * U; // the figure leans towards the light
     for (const p of ps) {
       const tx = ox + p.tx * sc + Math.sin(t * 0.0012 + p.ph) * 1.4 * dpr;
       const ty = oy + p.ty * sc + Math.cos(t * 0.001 + p.ph) * 1.4 * dpr;
@@ -441,11 +453,15 @@ else {
 /* ---------- work carousel ---------- */
 const car = $('#car'), cards = $$('.wk', car), carNum = $('#carNum');
 const prevB = $('[data-car="-1"]'), nextB = $('[data-car="1"]');
-const cardStep = () => cards[0].getBoundingClientRect().width + 20;
+const carGap = () => parseFloat(getComputedStyle(car).columnGap) || 0;
+const cardStep = () => cards[0].getBoundingClientRect().width + carGap();
 const carGo = dir => car.scrollBy({left: dir * cardStep(), behavior: RM ? 'auto' : 'smooth'});
 function carSync() {
-  const i = Math.min(cards.length - 1, Math.round(car.scrollLeft / cardStep()));
-  carNum.textContent = `${i + 1} / ${cards.length}`;
+  const step = cardStep(), cs = getComputedStyle(car);
+  const inner = car.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  const n = Math.max(1, Math.round((inner + carGap()) / step)); // whole cards in view
+  const i = Math.min(cards.length - n, Math.round(car.scrollLeft / step));
+  carNum.textContent = n > 1 ? `${i + 1}–${i + n} / ${cards.length}` : `${i + 1} / ${cards.length}`;
   prevB.disabled = car.scrollLeft < 4;
   nextB.disabled = car.scrollLeft > car.scrollWidth - car.clientWidth - 4;
 }
@@ -483,32 +499,38 @@ const liveIO = new IntersectionObserver(entries => entries.forEach(e => e.target
 cards.forEach(c => liveIO.observe(c));
 
 /* ---------- process: pinned horizontal scroll ---------- */
-const proc = $('.process'), track = $('.proc-track'), line = $('.proc-line');
+const proc = $('.process'), track = $('.proc-track'), view = $('.proc-view'), line = $('.proc-line');
 const base = $('.pl-base'), prog = $('.pl-prog'), nodesG = $('.pl-nodes'), bird = $('.proc-bird');
 const steps = $$('.step');
-const wideQ = matchMedia('(min-width: 900px) and (min-height: 600px)');
-let pMax = 0, pLen = 0, nodeX = [], nodes = [];
+const wideQ = matchMedia('(min-width: 56.25em) and (min-height: 40em)');
+let pMax = 0, pLen = 0, pFrom = 0, pTo = 0, nodeX = [], nodes = [];
 function procLayout() {
+  setU();
   const wide = wideQ.matches && !RM;
   proc.classList.toggle('pinned', wide);
   if (!wide) { proc.style.height = ''; track.style.transform = ''; return; }
-  const tw = track.scrollWidth;
-  pMax = Math.max(0, tw - track.parentElement.clientWidth);
+  /* the strip is full-bleed: it starts with the first card on the left gutter and ends with the last card on the right one */
+  const tw = track.offsetWidth, last = steps.length - 1;
+  pMax = Math.max(0, tw - view.clientWidth);
   proc.style.height = `${innerHeight + pMax}px`;
-  nodeX = steps.map(s => s.offsetLeft + 28);
-  const ys = nodeX.map((_, i) => (i % 2 ? 66 : 34));
-  let d = `M${Math.max(24, nodeX[0] - 150)} ${ys[0]}L${nodeX[0]} ${ys[0]}`;
-  for (let i = 1; i < nodeX.length; i++) {
+  const inset = parseFloat(getComputedStyle(steps[0]).paddingLeft);
+  nodeX = steps.map(s => s.offsetLeft + inset); // each node sits above its card's text edge
+  const lh = 96 * U, ys = nodeX.map((_, i) => (i % 2 ? 66 : 34) * U);
+  let d = `M0 ${ys[0]}L${nodeX[0]} ${ys[0]}`;
+  for (let i = 1; i <= last; i++) {
     const m = (nodeX[i - 1] + nodeX[i]) / 2;
     d += `C${m} ${ys[i - 1]} ${m} ${ys[i]} ${nodeX[i]} ${ys[i]}`;
   }
-  d += `L${nodeX[nodeX.length - 1] + 80} ${ys[ys.length - 1]}`;
-  line.setAttribute('viewBox', `0 0 ${tw} 96`);
+  d += `L${tw} ${ys[last]}`;
+  line.setAttribute('viewBox', `0 0 ${tw} ${lh}`);
   line.style.width = `${tw}px`;
   base.setAttribute('d', d); prog.setAttribute('d', d);
-  nodesG.innerHTML = nodeX.map((x, i) => `<circle class="nd" cx="${x}" cy="${ys[i]}" r="7"/>`).join('');
+  nodesG.innerHTML = nodeX.map((x, i) => `<circle class="nd" cx="${x}" cy="${ys[i]}" r="${7 * U}"/>`).join('');
   nodes = $$('.nd', nodesG);
   pLen = prog.getTotalLength();
+  const tail = tw - nodeX[last];
+  pFrom = nodeX[0];                           // the finch waits on the first node
+  pTo = pLen - tail + Math.min(tail, 64 * U); // and lands just past the last one
   prog.style.strokeDasharray = pLen;
   procUpdate();
 }
@@ -518,10 +540,10 @@ function procUpdate() {
   const total = proc.offsetHeight - innerHeight;
   const p = total > 0 ? Math.min(1, Math.max(0, -r.top / total)) : 0;
   track.style.transform = `translate3d(${-p * pMax}px,0,0)`;
-  const L = Math.max(0.5, p * pLen);
+  const L = pFrom + p * (pTo - pFrom);
   const a = prog.getPointAtLength(L), b = prog.getPointAtLength(Math.min(pLen, L + 2));
   const ang = Math.atan2(b.y - a.y, b.x - a.x) * 57.3;
-  bird.style.transform = `translate(${a.x - 22}px,${a.y - 30}px) rotate(${ang * 0.6}deg)`;
+  bird.style.transform = `translate(${a.x - 22 * U}px,${a.y - 30 * U}px) rotate(${ang * 0.6}deg)`;
   prog.style.strokeDashoffset = pLen - L;
   nodeX.forEach((x, i) => {
     const on = x <= a.x + 2;
